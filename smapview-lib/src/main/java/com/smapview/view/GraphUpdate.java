@@ -91,7 +91,7 @@ class GraphUpdate implements LinkContext {
 
 	private final Map<String, NodeInfo> nodeMap = new HashMap<>(20000);
 	
-	private final JoinValueMap joinValues = new JoinValueMap();
+	private final JoinValueMap joinValues = new JoinValueMap(JoinScope.GRAPH);
 	
 	GraphUpdate(ViewUpdate viewUpdate) throws ViewRequestException {
 		this.context = viewUpdate;
@@ -272,7 +272,10 @@ class GraphUpdate implements LinkContext {
 			if (field.isLink()) {
 				JoinValue[] values = data.unsafeGet(field);
 				for (JoinValue jval : values) {
-					joinValues.bindSource(endpoint, jval);
+					JoinStrategy js = context.view.getJoinStrategy(jval.joinId); 
+					JoinValueMap map = js.joinScope == JoinScope.GRAPH? 
+							joinValues : context.joinValues;
+					map.bindSource(endpoint, jval);
 				}
 			}
 			else if (field.isPath()) {
@@ -284,8 +287,11 @@ class GraphUpdate implements LinkContext {
 		}
 		// bind as target based on join value expressions
 		for (JoinValueExpr jvex : data.nodeType.getJoinValueExprs()) {
+			JoinStrategy js = context.view.getJoinStrategy(jvex.joinId); 
+			JoinValueMap map = js.joinScope == JoinScope.GRAPH? 
+					joinValues : context.joinValues;
 			for (String strVal : jvex.eval(data, parent)) {
-				joinValues.bindTarget(endpoint, new JoinValue(strVal, jvex.joinId));
+				map.bindTarget(endpoint, new JoinValue(strVal, jvex.joinId));
 			}
 		}
 	}

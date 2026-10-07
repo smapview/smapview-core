@@ -86,8 +86,10 @@ class LinkUpdater {
 				JoinStrategy js = context.getView().getJoinStrategy(jval.joinId);
 				for (LinkEndpoint source : binder.source) {
 					for (LinkEndpoint target : binder.target) {
-						linkStatus.put(new Link(js, source, target), ADD);
-						linkStatus.put(new Link(js, source, target), ADD);
+//						if (js.joinScope == JoinScope.GRAPH || source.canJoin(target)) {
+							linkStatus.put(new Link(js, source, target), ADD);
+							linkStatus.put(new Link(js, source, target), ADD);
+//						}
 					}
 				}
 			}

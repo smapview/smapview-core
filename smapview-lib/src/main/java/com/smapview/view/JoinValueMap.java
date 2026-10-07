@@ -19,6 +19,12 @@ class JoinValueMap {
 
 	private final Map<JoinValue,ValueBinder> map = new HashMap<>(100000);
 	
+	private final JoinScope scope;
+	
+	public JoinValueMap(JoinScope scope) {
+		this.scope = scope;
+	}
+
 	private void bind(LinkEndpoint endpoint, JoinValue value, boolean asTarget) {
 		// not synchronized, so a synchronized JoinValueMap subclass may
 		// be required to accommodate for graph parallel updates
@@ -29,8 +35,15 @@ class JoinValueMap {
 		}
 		if (asTarget) binder.target.add(endpoint);
 		else binder.source.add(endpoint);
-		Common.trace("Bound %s endpoint to join value %s", 
-				asTarget? "target" : "source", value);
+		Common.trace("Bound %s %s endpoint to join value %s", 
+				getEndpointScope(endpoint, asTarget), 
+				asTarget? "TARGET" : "SOURCE", value);
+	}
+	
+	Object getEndpointScope(LinkEndpoint endpoint, boolean asTarget) {
+		return scope == JoinScope.GRAPH? scope
+				: asTarget? endpoint.linkScope.get(0)
+						: endpoint.linkScope;
 	}
 	
 	void bindSource(LinkEndpoint endpoint, JoinValue value) {

@@ -19,9 +19,9 @@ class LinkEndpoint {
 		if (source.linkScope.size() > 0 
 				&& target.linkScope.size() > 0) 
 		{
-			LinkSpace primarySpace = source.linkScope.getFirst();
-			for (LinkSpace targetSpace : target.linkScope) {
-				if (targetSpace == primarySpace) return true;
+			LinkSpace targetSpace = target.linkScope.getFirst();
+			for (LinkSpace pathSpace : source.linkScope) {
+				if (pathSpace == targetSpace) return true;
 			}
 		}
 		return false;

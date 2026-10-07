@@ -39,11 +39,7 @@ public class TestViewBuilder extends ViewBuilder {
 		String schema = Files.readString(getSchema(schemaName));
 		return new TestViewBuilder(view, schema);
 	}
-	
-	public TestViewBuilder setSchema(String name) throws ViewRequestException, IOException {
-		return this;
-	}	
-	
+		
 	static Path getSchema(String name) {
 		return Path.of("src/test/resources/graphql/schema-NAME.graphql"
 				.replace("NAME", name));

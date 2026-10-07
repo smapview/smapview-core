@@ -21,11 +21,16 @@ public class ViewUpdate implements LinkContext {
 			this.name = name;
 		}
 		
+		@Override
+		public String toString() {
+			return name;
+		}
+		
 	}
 	
 	final View view;
 	
-	final JoinValueMap joinValues = new JoinValueMap();
+	final JoinValueMap joinValues = new JoinValueMap(JoinScope.SPACES);
 	
 	final List<LinkSpace> linkSpaces = new ArrayList<>();
 	

@@ -40,6 +40,12 @@ type Template implements ConfigItem {
 
 type Package implements ConfigItem {
 	id: ID!
+	software: Software
+}
+
+type Software implements ConfigItem {
+	id: ID!
+	packages: [Package] @hasInverse(field: "software")
 }
 
 interface HasNoPossibleType {

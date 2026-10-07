@@ -26,9 +26,9 @@ public class ViewUpdateTest {
 				.build();
 		ViewUpdate update = view.startUpdate();
 		try (GraphBuilder builder = update.startGraphUpdate()) {
-			addRoot(builder);
-			addTemplates(builder);
-			addServers(builder);
+			addCmdb(builder);
+			addCmdbTemplates(builder);
+			addCmdbServers(builder);
 			complete(builder);
 			update.complete();
 		}
@@ -46,7 +46,7 @@ public class ViewUpdateTest {
 				.build();
 		ViewUpdate update = view.startUpdate();
 		try (GraphBuilder builder = update.startGraphUpdate()) {
-			addRoot(builder);
+			addCmdb(builder);
 			addServersWithCards(builder);
 			complete(builder);
 			update.complete();
@@ -54,7 +54,7 @@ public class ViewUpdateTest {
 	}
 
 	@Test
-	void nodesWithLinks() throws Exception {
+	void nodesWithGraphLinks() throws Exception {
 		TestView view = (TestView)
 				TestViewBuilder.newWithSchema("servers")
 				.setRootType("ConfigSource")
@@ -66,8 +66,8 @@ public class ViewUpdateTest {
 				.build();
 		ViewUpdate update = view.startUpdate();
 		try (GraphBuilder builder = update.startGraphUpdate()) {
-			addRoot(builder);
-			addTemplates(builder);
+			addCmdb(builder);
+			addCmdbTemplates(builder);
 			addServersWithTemplates(builder);
 			complete(builder);
 			update.complete();
@@ -75,8 +75,39 @@ public class ViewUpdateTest {
 		view.execGraphQL("{ queryServer { name, template { name } } }")
 		.checkValues("template.name", "Ubuntu 16", "Ubuntu 18");
 	}
-	
-	void addRoot(GraphBuilder builder) throws GraphBuilderException {
+
+	@Test
+	void nodesWithSpaceLinks() throws Exception {
+		TestView view = (TestView)
+				TestViewBuilder.newWithSchema("servers")
+				.setRootType("ConfigSource")
+				.addPathField("ConfigSource.items", "ConfigItem.source")
+				.addPointerField("ConfigSource.name")
+				.addPointerField("ConfigItem.name")
+				.addLinkField("Package.software", "Software.packages")
+				.withSingleJoin("name", JoinScope.SPACES)
+				.build();
+		ViewUpdate update = view.startUpdate();
+		try (GraphBuilder builder = update.startGraphUpdate()) {
+			builder.setLinkSpaces("ANSIBLE", "MAIN");
+			addPackages(builder, "Ansible");
+		}
+		try (GraphBuilder builder = update.startGraphUpdate()) {
+			builder.setLinkSpaces("PUPPET", "MAIN");
+			addPackages(builder, "Puppet");
+		}
+		try (GraphBuilder builder = update.startGraphUpdate()) {
+			builder.setLinkSpaces("MAIN");
+			addCmdb(builder);
+			addCmdbSoftwares(builder);
+			complete(builder);
+		}
+		update.complete();
+		view.execGraphQL("{ queryPackage { name, software { name } } }")
+		.checkValues("software.name", "Firefox", "LibreOffice");
+	}
+
+	void addCmdb(GraphBuilder builder) throws GraphBuilderException {
 		builder.node("ConfigSource").set("name", "CMDB");
 	}
 	
@@ -85,7 +116,7 @@ public class ViewUpdateTest {
 		builder.endNode();
 	}
 	
-	void addServers(GraphBuilder builder) throws GraphBuilderException, ViewRequestException {
+	void addCmdbServers(GraphBuilder builder) throws GraphBuilderException, ViewRequestException {
 		builder.node("Server")
 			.set("name", "HERMES")
 			.endNode();
@@ -94,7 +125,7 @@ public class ViewUpdateTest {
 			.endNode();
 	}
 
-	void addTemplates(GraphBuilder builder) throws GraphBuilderException, ViewRequestException {
+	void addCmdbTemplates(GraphBuilder builder) throws GraphBuilderException, ViewRequestException {
 		builder.node("Template")
 			.set("name", "Ubuntu 16")
 			.endNode();
@@ -135,5 +166,28 @@ public class ViewUpdateTest {
 			.set("template", "Ubuntu 18")
 			.endNode();
 	}
+	
+	void addCmdbSoftwares(GraphBuilder builder) throws GraphBuilderException, ViewRequestException {
+		builder.node("Software")
+			.set("name", "Firefox")
+			.endNode();
+		builder.node("Software")
+			.set("name", "LibreOffice")
+			.endNode();
+	}	
+
+	void addPackages(GraphBuilder builder, String source) throws GraphBuilderException, ViewRequestException {
+		builder.node("ConfigSource")
+			.set("name", source)
+			.node("Package")
+				.set("name", "Firefox 154.0.1")
+				.set("software", "Firefox")
+				.endNode()
+			.node("Package")
+				.set("name", "LibreOffice 26.2.6")
+				.set("software", "LibreOffice")
+				.endNode()
+			.endNode();
+	}	
 
 }
