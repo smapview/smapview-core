@@ -125,7 +125,7 @@ class NodeField {
 					"Existing pointer field for " + declaringType.typeName + 
 					": " + existing.fieldName);
 		}
-		else if (hasAny(FieldTag.STRING, FieldTag.ENUM) && has(FieldTag.MANDATORY)) {
+		else if (hasAny(FieldTag.STRING, FieldTag.ENUM)) {
 			add(FieldTag.POINTER);
 			if (declaringType.isAbstract()) {
 				for (NodeType type : declaringType.getPossibleTypes()) {
@@ -243,7 +243,7 @@ class NodeField {
 	void checkValueNodeType() {
 		NodeType type = getValueNodeType();
 		if (type.isAbstract() && ! type.hasPossibleTypes()) {
-			throw new IllegalArgumentException("Field" + this +
+			throw new IllegalArgumentException("Field " + this +
 					" value type " + type.typeName + " not implemented");
 		}
 	}

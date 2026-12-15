@@ -63,6 +63,11 @@ public class JoinValueExprTest {
 		context.assertExprValues("category.equals('Nonfiction')? title", 
 				"Lessons learned from my uncle");
 		context.assertExprValues("category.equals('Fiction')? title");
+		context.assertExprValues("category.startsWith('Nonfi')? title", 
+				"Lessons learned from my uncle");
+		context.assertExprValues("category.startsWith('Fi')? title");
+		context.assertExprValues("size.equals('BIG')? title", 
+				"Lessons learned from my uncle");
 	}
 
 	EvalContext bookContext() 
@@ -83,7 +88,8 @@ public class JoinValueExprTest {
 		builder.add("books", "Book")
 		.set("title", "Lessons learned from my uncle")
 		.set("authors", "Alex Sogar", "Miet Hanke")
-		.set("category", "Nonfiction");
+		.set("category", "Nonfiction")
+		.set("size", "BIG");
 		NodeData book = builder.get();
 		builder.add("quotes", "Quote")
 		.set("text", "My uncle was giving me so much")

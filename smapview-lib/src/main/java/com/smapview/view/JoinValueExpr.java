@@ -124,9 +124,10 @@ public class JoinValueExpr {
 				else throw new IllegalArgumentException("Invalid path field: " + path);
 				this.value = path.getValueNodeType().getField(field2);
 			}
-			// value field is mandatory and must be of String type
-			if (this.value == null || ! this.value.has(FieldTag.STRING)) {
-				throw new IllegalArgumentException("Invalid value field: " + value);
+			// value field is mandatory and must be of String or Enum type
+			if (this.value == null || ! this.value.hasAny(FieldTag.STRING, FieldTag.ENUM)) {
+				throw new IllegalArgumentException("Invalid value field: " + 
+						(field2 == null? field1 : field1 + "." + field2));
 			}
 		}
 		
@@ -328,7 +329,22 @@ public class JoinValueExpr {
 
 		@Override
 		public boolean apply(String input) {
-			return value.equals(input);
+			return input.equals(value);
+		}
+
+	}
+
+	static class StartsWith implements TestFunction {
+
+		final String value;
+
+		StartsWith(String value) {
+			this.value = value;
+		}
+
+		@Override
+		public boolean apply(String input) {
+			return input.startsWith(value);
 		}
 
 	}
@@ -357,6 +373,8 @@ public class JoinValueExpr {
 			return new ReplaceAll((String)functionArgs.get(0), (String)functionArgs.get(1));
 		else if ("equals".equals(functionName)) 
 			return new Equals((String)functionArgs.get(0));
+		else if ("startsWith".equals(functionName)) 
+			return new StartsWith((String)functionArgs.get(0));
 		else 
 			throw new IllegalArgumentException("Unknown function: " + functionName);
 	}

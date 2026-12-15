@@ -19,7 +19,7 @@ public class NodeDataBuilder {
 	NodeDataBuilder set(String fieldName, String... values) throws GraphBuilderException {
 		NodeType type = stack.peek().nodeType;
 		NodeField field = type.getField(fieldName);
-		if (field == null || ! field.has(FieldTag.STRING)) {
+		if (field == null || ! field.hasAny(FieldTag.STRING, FieldTag.ENUM)) {
 			throw new IllegalArgumentException("Invalid value field: " + fieldName);
 		}
 		else if (field.isList()) stack.peek().unsafeSet(field, values);

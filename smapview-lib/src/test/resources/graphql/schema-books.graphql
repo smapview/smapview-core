@@ -5,11 +5,17 @@ type Library {
 	books: [Book] @hasInverse(field: "library")
 }
 
+enum Size {
+	BIG
+	SMALL
+}
+
 type Book {
 	id: ID!
 	title: String!
 	authors: [String]
 	category: String
+	size: Size
 	library: Library!
 	quotes: [Quote] @hasInverse(field: "book")
 }
