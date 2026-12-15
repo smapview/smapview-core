@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-class GraphFieldSet {
+public class GraphFieldSet {
 	
 	enum FieldRole {
 		ID,
@@ -92,7 +92,7 @@ class GraphFieldSet {
 		return buffer.toString();
 	}
 
-	void writeTo(PrintWriter writer) {
+	public void writeTo(PrintWriter writer) {
 		writeTo(writer, null, 0);
 	}
 

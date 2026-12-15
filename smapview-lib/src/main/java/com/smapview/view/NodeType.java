@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonValue;
 
-class NodeType extends FieldType {
+public class NodeType extends FieldType {
 
 	static final Pattern NAME = Pattern.compile("[A-Z][a-zA-Z_]*");
 	
@@ -41,16 +41,16 @@ class NodeType extends FieldType {
 		}
 	}
 	
-	boolean isAbstract() {
+	public boolean isAbstract() {
 		return kind != Kind.OBJECT;
 	}
 	
 	@Override
-	boolean isVisible() {
+	public boolean isVisible() {
 		return super.isVisible() && ! excluded;
 	}
 	
-	boolean hasFields() {
+	public boolean hasFields() {
 		return ! fields.isEmpty();
 	}
 	
@@ -178,6 +178,10 @@ class NodeType extends FieldType {
 	
 	boolean hasPossibleTypes() {
 		return ! possibleTypes.isEmpty();
+	}
+
+	public GraphFieldSet getFieldSet() {
+		return fieldSet;
 	}
 
 }

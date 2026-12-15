@@ -67,7 +67,7 @@ public class View {
 		for (NodeType type : builder.listNodeTypes()) {
 			nodeTypes.put(type.typeName, type);
 		}
-		mapToTypes(buildFieldSet(rootType, new HashSet<>()));
+		mapToTypes(buildFieldSet(rootType, new HashSet<>(), null, null));
 	}
 			
 	public NodeType getNodeType(String name) {
@@ -90,10 +90,11 @@ public class View {
 		return rootType;
 	}
 		
-	private GraphFieldSet buildFieldSet(NodeType type, Set<NodeType> visitedTypes) 
-			throws GraphSchemaException 
+	private GraphFieldSet buildFieldSet(NodeType type, Set<NodeType> visitedTypes, 
+			Object from, GraphFieldSet fragmentParent) throws GraphSchemaException 
 	{
-		if (!visitedTypes.add(type)) throw new GraphSchemaException("Path cycle detected");
+		if (!visitedTypes.add(type)) throw new GraphSchemaException(
+				"Path cycle from " + from + " to " + type);
 		GraphFieldSet fieldSet = new GraphFieldSet(type);
 		for (NodeField field : type.getFields()) {
 			field.prepareForInput();
@@ -104,9 +105,12 @@ public class View {
 				throw new GraphSchemaException("Unsupported input type for " + field +
 						": " + field.getInputType().getName());
 			}
-			if (field.isPath()) {
+			// on fragments, we skip fields declared in the parent interface
+			if (field.isPath() && (fragmentParent == null 
+					|| ! fragmentParent.hasField(field.fieldName))) 
+			{
 				fieldSet.addPath(field, 
-						buildFieldSet(field.getValueNodeType(), visitedTypes));
+						buildFieldSet(field.getValueNodeType(), visitedTypes, field, null));
 			}
 			if (field.isLink() && field.getLinkStrategy().joinStrategies.isEmpty()) {
 				throw new GraphSchemaException("Missing join for link field: " + field);
@@ -114,8 +118,10 @@ public class View {
 		}
 		if (type.isAbstract()) {
 			for (NodeType ptype : type.getPossibleTypes()) {
-				GraphFieldSet fragment = buildFieldSet(ptype, visitedTypes);
-				fieldSet.addFragment(fragment);
+				if (fieldSet.pointerField != null || ptype.findFieldWith(FieldTag.POINTER) != null) {					
+					GraphFieldSet fragment = buildFieldSet(ptype, visitedTypes, type, fieldSet);
+					fieldSet.addFragment(fragment);
+				}
 			}
 		}
 		else {
