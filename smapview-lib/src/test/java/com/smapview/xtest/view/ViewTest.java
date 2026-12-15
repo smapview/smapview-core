@@ -33,7 +33,7 @@ public class ViewTest {
 				.addPointerField("ConfigSource.name")
 				.addPointerField("ConfigItem.name")
 				.build();
-		assertEquals(5, view.listNodeTypes().size());
+		assertEquals(6, view.listNodeTypes().size());
 	}
 
 	@Test
@@ -58,7 +58,7 @@ public class ViewTest {
 				.addPointerField("ConfigItem.name")
 				.addPointerField("NetworkCard.name")
 				.build();
-		assertEquals(6, view.listNodeTypes().size());
+		assertEquals(7, view.listNodeTypes().size());
 	}
 
 }

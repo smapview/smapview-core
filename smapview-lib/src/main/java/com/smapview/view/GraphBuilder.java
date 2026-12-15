@@ -2,6 +2,7 @@ package com.smapview.view;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map.Entry;
 import java.util.Stack;
 import java.util.function.Consumer;
 
@@ -9,15 +10,36 @@ import com.smapview.view.NodeInfo.NodeFlag;
 
 public class GraphBuilder implements AutoCloseable {
 
+	
+	static class NodeContext extends NodeData {
+
+		final GraphFieldSet fieldSet;
+		
+		final NodeField pathField;
+
+		NodeContext(NodeType nodeType) {
+			super(nodeType);
+			this.fieldSet = nodeType.fieldSet;
+			this.pathField = null;
+		}
+
+		NodeContext(NodeType nodeType, GraphFieldSet fieldSet, NodeField pathField) {
+			super(nodeType);
+			this.fieldSet = fieldSet;
+			this.pathField = pathField;
+		}
+		
+	} 
+	
 	static final int MUTATION_BATCH_SIZE = 50;
 	
 	final GraphUpdate update;
 		
-	final Stack<NodeData> nodeStack = new Stack<>();
+	final Stack<NodeContext> nodeStack = new Stack<>();
 		
 	private MutationBatch batch = null;
 	
-	private NodeField buildPath = null;
+	private Entry<NodeField,GraphFieldSet> buildPath = null;
 		
 	GraphBuilder(GraphUpdate update) {
 		this.update = update;
@@ -29,15 +51,11 @@ public class GraphBuilder implements AutoCloseable {
 		return this;
 	}
 	
-	private NodeField getPathField(String pathField) {
-		NodeField field = getCurrentNode().nodeType.getField(pathField);
-		if (field.isPath()) return field;
-		else throw new IllegalArgumentException("Not a path field: "+field);
-	}
-		
 	public GraphBuilder path(String pathField) {
 		if (nodeStack.isEmpty()) throw new IllegalStateException();
-		buildPath = getPathField(pathField);
+		buildPath = getCurrentNode().fieldSet.getPath(pathField);
+		if (buildPath == null) throw new IllegalArgumentException(
+				"Cannot resolve path field: " + pathField);
 		return this;
 	}
 
@@ -49,26 +67,27 @@ public class GraphBuilder implements AutoCloseable {
 			if (!update.context.view.getRootType().isImplementedBy(resolvedType)) {
 				throw new GraphBuilderException("Invalid node type for root node");
 			}
-			nodeStack.push(new NodeData(resolvedType));
+			nodeStack.push(new NodeContext(resolvedType));
 		}
 		else {
 			if (buildPath != null) {
-				if (!buildPath.getValueNodeType().isImplementedBy(resolvedType)) {
+				if (!buildPath.getKey().getValueNodeType().isImplementedBy(resolvedType)) {
 					throw new GraphBuilderException("Invalid node type for selected path");
 				}
 			}
 			else {
-				buildPath = getCurrentNode().nodeType.fieldSet.getDefaultPathTo(resolvedType);
+				buildPath = getCurrentNode().fieldSet.getDefaultPathTo(resolvedType);
 			}
-			NodeData currentNode = getCurrentNode();
+			NodeContext currentNode = getCurrentNode();
 			if (!currentNode.hasPointer()) {
 				throw new GraphBuilderException("Parent pointer field not set: " + 
 						currentNode.nodeType.fieldSet.pointerField);
 			}
-			NodeData childNode = new NodeData(resolvedType);
-			childNode.parentPath = buildPath;
+			NodeContext childNode = new NodeContext(resolvedType, 
+					buildPath.getValue(), buildPath.getKey());
+			childNode.parentPath = buildPath.getKey();
 			childNode.parentType = currentNode.nodeType;
-			currentNode.add(buildPath, childNode);
+			currentNode.add(buildPath.getKey(), childNode);
 			nodeStack.push(childNode);
 			buildPath = null;
 		}
@@ -186,7 +205,7 @@ public class GraphBuilder implements AutoCloseable {
 		update.builderClosed();
 	}
 	
-	NodeData getCurrentNode() {
+	NodeContext getCurrentNode() {
 		return nodeStack.peek();
 	}
 	
