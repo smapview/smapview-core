@@ -16,7 +16,7 @@ type Book {
 	authors: [String]
 	category: String
 	size: Size
-	library: Library!
+	library: Library
 	quotes: [Quote] @hasInverse(field: "book")
 }
 
@@ -24,5 +24,5 @@ type Quote {
 	id: ID!
 	text: String!
 	topics: [String]
-	book: Book!
+	book: Book
 }

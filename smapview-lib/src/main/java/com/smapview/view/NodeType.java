@@ -22,6 +22,8 @@ public class NodeType extends FieldType {
 	private boolean excluded = false;
 	
 	GraphFieldSet fieldSet;
+	
+	boolean groupBuild = false;
 
 	NodeType(FieldType baseType, ViewBuilder builder) {
 		super(baseType.schemaType, builder);
@@ -182,6 +184,12 @@ public class NodeType extends FieldType {
 
 	public GraphFieldSet getFieldSet() {
 		return fieldSet;
+	}
+
+	public void setGroupBuild(boolean groupBuild) {
+		this.groupBuild = groupBuild;
+		// TODO check field set is compatible 
+		// and mark descendant node types accordingly  
 	}
 
 }

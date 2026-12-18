@@ -107,7 +107,7 @@ public class ViewUpdateTest {
 		.checkValues("software.name", "Firefox", "LibreOffice");
 	}
 
-	void addCmdb(GraphBuilder builder) throws GraphBuilderException {
+	void addCmdb(GraphBuilder builder) throws GraphBuilderException, ViewRequestException {
 		builder.node("ConfigSource").set("name", "CMDB");
 	}
 	

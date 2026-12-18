@@ -3,6 +3,9 @@ package com.smapview.view;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.smapview.view.GraphBuilder.BuildContext;
+import com.smapview.view.ViewNode.NodeFlag;
+
 import jakarta.json.JsonObject;
 import jakarta.json.stream.JsonParser;
 
@@ -10,16 +13,13 @@ class MutationBatch {
 	
 	private class Mutation {
 		
-		final NodeInfo mutatedNode;
+		BuildContext context;
 		
 		final GraphFieldSet fieldSet;
 		
-		final String parentPath;
-
-		public Mutation(NodeData data) {
-			this.mutatedNode = data.nodeInfo;
-			this.fieldSet = data.nodeType.fieldSet;
-			this.parentPath = "/" + data.parentPath.fieldName;
+		public Mutation(BuildContext context) {
+			this.context = context;
+			this.fieldSet = context.nodeType.fieldSet;
 		}
 		
 		void parseResult(JsonParser parser) throws ViewRequestException {
@@ -38,10 +38,16 @@ class MutationBatch {
 		}
 		
 		void handleResult(JsonObject result) throws ViewRequestException {
-			NodeInfo info =  builder.update.readNodeInfo(
-					builder.update.getRootInfo(), 
-					parentPath, fieldSet, result);
-			if (info != mutatedNode) throw new IllegalStateException();
+			ViewNode node =  builder.update.readNodeInfo(
+					context.parent.viewNode, 
+					context.getBasePath(), fieldSet, result);
+			if (node != context.viewNode) {
+				Common.trace("Unexpected node for mutated %s", context.nodePath);
+				throw new IllegalStateException();
+			}
+			node.remove(NodeFlag.IN_BATCH);
+			if (node.has(NodeFlag.NEW)) node.add(NodeFlag.CREATED);
+			else node.add(NodeFlag.UPDATED);
 		}
 		
 	}
@@ -61,11 +67,12 @@ class MutationBatch {
 		this.request = builder.update.context.view.newGraphqlMutation();
 	}
 	
-	void add(NodeData data) {
-		NodeInfo node = data.nodeInfo;
-		String alias = node.getNodeId() == null? request.writeAdd(data)
-				: request.writeUpdate(data);
-		nodeMap.put(alias, new Mutation(data));
+	void add(BuildContext context) {
+		context.viewNode.add(NodeFlag.IN_BATCH);
+		ViewNode node = context.viewNode;
+		String alias = node.getNodeId() == null? request.writeAdd(context)
+				: request.writeUpdate(context);
+		nodeMap.put(alias, new Mutation(context));
 	}
 	
 	void execute() throws ViewRequestException {

@@ -108,10 +108,10 @@ public class ViewBuilder {
 	 * strategy options. 
 	 * <p>
 	 * @param linkField         The link field to be updated when resolving node links.
-	 * @param inverseField      The inverse link associated with the specified link field.
+	 * @param reverseField      The reverse link associated with the specified link field.
 	 */
-	public ViewBuilder addLinkField(String linkField, String inverseField) {
-		linkStrategy = new LinkStrategy(getNodeField(linkField), getNodeField(inverseField), this);
+	public ViewBuilder addLinkField(String linkField, String reverseField) {
+		linkStrategy = new LinkStrategy(getNodeField(linkField), getNodeField(reverseField), this);
 		return this;
 	}
 	
@@ -165,9 +165,9 @@ public class ViewBuilder {
 		return this;
 	}
 
-	public ViewBuilder addPathField(String pathField, String inverseField) {
+	public ViewBuilder addPathField(String pathField, String reverseField) {
 		linkStrategy = null;
-		getNodeField(pathField).markAsPath(getNodeField(inverseField), this);
+		getNodeField(pathField).markAsPath(getNodeField(reverseField), this);
 		return this;
 	}
 

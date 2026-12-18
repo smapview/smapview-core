@@ -120,7 +120,7 @@ public class JoinValueExpr {
 				if (path == null)
 					throw new IllegalArgumentException("Unknown path field: " + path);
 				else if (path.isPath()) ;
-				else if (path.isReverse() && path.getInverseField().isPath()) ;
+				else if (path.isReverse() && path.getReverseField().isPath()) ;
 				else throw new IllegalArgumentException("Invalid path field: " + path);
 				this.value = path.getValueNodeType().getField(field2);
 			}

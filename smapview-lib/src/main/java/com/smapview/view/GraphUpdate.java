@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 import com.smapview.view.GraphFieldSet.FieldRole;
 import com.smapview.view.LinkUpdater.Link;
 import com.smapview.view.LinkUpdater.LinkContext;
-import com.smapview.view.NodeInfo.NodeFlag;
+import com.smapview.view.ViewNode.NodeFlag;
 import com.smapview.view.ViewUpdate.LinkSpace;
 
 import jakarta.json.JsonArray;
@@ -23,13 +23,13 @@ import jakarta.json.stream.JsonParser;
  */
 class GraphUpdate implements LinkContext {
 
-	class RootInfo extends NodeInfo {
+	class RootNode extends ViewNode {
 
 		final String pointer;
 
 		final NodeType type;
 
-		public RootInfo(String pointer, NodeType type) throws ViewRequestException {
+		public RootNode(String pointer, NodeType type) throws ViewRequestException {
 			super(null);
 			this.pointer = pointer;
 			this.type = type;
@@ -70,11 +70,6 @@ class GraphUpdate implements LinkContext {
 		}
 
 		@Override
-		List<NodeInfo> listChildNodes() {
-			throw new UnsupportedOperationException();
-		}
-
-		@Override
 		List<LinkSpace> getLinkScope() {
 			return linkScope;
 		}
@@ -85,11 +80,11 @@ class GraphUpdate implements LinkContext {
 
 	private GraphBuilder builder;
 
-	private RootInfo rootInfo; 
+	private RootNode rootInfo; 
 
 	private List<LinkSpace> linkScope = Arrays.asList();
 
-	private final Map<String, NodeInfo> nodeMap = new HashMap<>(20000);
+	private final Map<String, ViewNode> nodeMap = new HashMap<>(20000);
 	
 	private final JoinValueMap joinValues = new JoinValueMap(JoinScope.GRAPH);
 	
@@ -135,21 +130,21 @@ class GraphUpdate implements LinkContext {
 		linkScope = Collections.unmodifiableList(context.selectLinkSpaces(spaceNames));
 	}
 	
-	RootInfo getOrCreateRoot(NodeData data) throws ViewRequestException {
+	RootNode getOrCreateRoot(NodeData data) throws ViewRequestException {
 		if (rootInfo == null) {
-			rootInfo = new RootInfo(data.getPointer(), data.nodeType);
-			data.nodeInfo = rootInfo;
+			rootInfo = new RootNode(data.getPointer(), data.nodeType);
+			data.viewNode = rootInfo;
 			nodeMap.put("/", rootInfo);
-			if (! rootInfo.has(NodeFlag.NEW)) collectNodeInfo();
+			if (! rootInfo.has(NodeFlag.NEW)) collectNodes();
 		}
 		return rootInfo;
 	}
 	
-	RootInfo getRootInfo() {
+	RootNode getRootInfo() {
 		return rootInfo;
 	}
 
-	NodeInfo readNodeInfo(NodeInfo baseNode, String basePath, 
+	ViewNode readNodeInfo(ViewNode baseNode, String basePath, 
 			GraphFieldSet fieldSet, JsonObject fieldSetData) throws ViewRequestException 
 	{
 		Common.trace("Reading node info, base path = %s, data = %s", basePath, fieldSetData);
@@ -175,9 +170,9 @@ class GraphUpdate implements LinkContext {
 		if (pointer == null) throw new ViewRequestException("Missing node info: pointer");
 		if (id == null) throw new ViewRequestException("Missing node info: id");
 		String path = basePath + "/" + pointer;
-		NodeInfo info = nodeMap.get(path);
+		ViewNode info = nodeMap.get(path);
 		if (info == null) {
-			info = new NodeInfo(baseNode);
+			info = new ViewNode(baseNode);
 			mapNode(path, info);
 		}
 		info.timestamp = timestamp;
@@ -208,7 +203,7 @@ class GraphUpdate implements LinkContext {
 		return info;
 	}
 	
-	void collectNodeInfo() throws ViewRequestException {
+	void collectNodes() throws ViewRequestException {
 		Common.trace("Start collecting node info");
 		ViewRequest request = context.view.newGraphqlQuery();
 		request.writeGet(rootInfo.type, rootInfo.getNodeId());
@@ -242,11 +237,11 @@ class GraphUpdate implements LinkContext {
 		}
 	}
 	
-	void mapNode(String nodePath, NodeInfo nodeInfo) {
-		nodeMap.put(nodePath, nodeInfo);
+	void mapNode(String nodePath, ViewNode node) {
+		nodeMap.put(nodePath, node);
 	}
 	
-	NodeInfo getNodeInfo(String nodePath) {
+	ViewNode getNode(String nodePath) {
 		return nodeMap.get(nodePath);
 	}
 
@@ -266,7 +261,7 @@ class GraphUpdate implements LinkContext {
 	}
 
 	void collectJoinValues(NodeData data, NodeData parent) {
-		LinkEndpoint endpoint = data.nodeInfo.asEndpoint();
+		LinkEndpoint endpoint = data.viewNode.asEndpoint();
 		// bind as source to data-set join values 
 		for (NodeField field : data.getFields()) {
 			if (field.isLink()) {

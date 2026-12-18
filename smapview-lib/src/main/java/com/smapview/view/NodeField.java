@@ -23,7 +23,7 @@ class NodeField {
 
 	private int tags = 0;
 
-	private NodeField inverseField;	
+	private NodeField reverseField;	
 	
 	private LinkStrategy linkStrategy;
 
@@ -65,7 +65,7 @@ class NodeField {
 		return true;
 	}
 
-	void markAsPath(NodeField inverseField, ViewBuilder builder) {
+	void markAsPath(NodeField reverseField, ViewBuilder builder) {
 		if (hasAny(FieldTag.ID, FieldTag.STRING, FieldTag.DATE_TIME)
 				|| ! has(FieldTag.LIST)) 
 		{
@@ -73,49 +73,53 @@ class NodeField {
 		}
 		else {
 			checkValueNodeType();
-			setInverse(inverseField, builder);
+			setReverse(reverseField, true);
 			add(FieldTag.PATH);
 			if (declaringType.isAbstract()) {
 				for (NodeType type : declaringType.getPossibleTypes()) {
 					NodeField same = type.getField(fieldName);
 					same.add(FieldTag.PATH);
-					same.inverseField = inverseField;
+					same.reverseField = reverseField;
 				}
 			}
 		}
 	}
 
-	void markAsLink(LinkStrategy linkStrategy, NodeField inverseField, ViewBuilder builder) {
+	void markAsLink(LinkStrategy linkStrategy, NodeField reverseField, ViewBuilder builder) {
 		if (hasAny(FieldTag.ID, FieldTag.STRING, FieldTag.DATE_TIME)) {
 			throwInvalidTypeFor("link");
 		}
 		else {
 			checkValueNodeType();
 			this.linkStrategy = linkStrategy;
-			setInverse(inverseField, builder);
+			setReverse(reverseField, false);
 			add(FieldTag.LINK);
 			if (declaringType.isAbstract()) {
 				for (NodeType type : declaringType.getPossibleTypes()) {
 					NodeField same = type.getField(fieldName);
 					same.linkStrategy = linkStrategy;
-					same.inverseField = inverseField;
+					same.reverseField = reverseField;
 					same.add(FieldTag.LINK);
 				}
 			}
 		}
 	}
 
-	private void setInverse(NodeField inverse, ViewBuilder builder) {
-		if (fieldType.getBaseType() == inverse.declaringType 
-				&& inverse.fieldType.getBaseType() == declaringType) 
+	private void setReverse(NodeField reverse, boolean forPath) {
+		if (fieldType.getBaseType() == reverse.declaringType 
+				&& reverse.fieldType.getBaseType() == declaringType) 
 		{
-			this.inverseField = inverse;
-			inverse.add(FieldTag.REVERSE);
-			inverse.inverseField = this;
+			this.reverseField = reverse;
+			reverse.add(FieldTag.REVERSE);
+			reverse.reverseField = this;
 		}
 		else {
 			throw new IllegalArgumentException("Field types do not match declaring types");
 		}
+		if (forPath && reverse.hasAny(FieldTag.LIST, FieldTag.MANDATORY)) {
+			throw new IllegalArgumentException("Reverse path field has invalid type");
+		}
+
 	}
 	
 	void markAsPointer() {
@@ -228,8 +232,8 @@ class NodeField {
 		return (NodeType)fieldType.getBaseType();
 	}
 
-	NodeField getInverseField() {
-		return inverseField;
+	NodeField getReverseField() {
+		return reverseField;
 	}
 	
 	boolean isAssignableFrom(NodeType type) {

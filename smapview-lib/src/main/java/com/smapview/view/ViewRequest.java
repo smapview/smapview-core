@@ -182,7 +182,7 @@ class ViewRequest {
 	String writeUpdate(NodeData data) {
 		String alias = scope().ensureIn(Context.GRAPHQL_MUTATION).newItem("_ur%03d");
 		printer.format("%s(input: { filter: { id: [\"%s\"] }, set: { ", 
-				data.nodeType.toUpdateName(), data.nodeInfo.getNodeId());
+				data.nodeType.toUpdateName(), data.viewNode.getNodeId());
 		writeInput(data, SKIP_ID | SKIP_POINTER);
 		printer.format(" } }) { %s ", data.nodeType.toFieldName());
 		data.nodeType.fieldSet.writeTo(printer);
@@ -201,7 +201,7 @@ class ViewRequest {
 			append(data.getIdField(), data.getNodeId());
 		}
 		else if (addParentRef && data.getParentNodeId() != null) {
-			printer.write(data.getInversePath().fieldName);
+			printer.write(data.getReversePath().fieldName);
 			printer.write(": { ");
 			append(data.getParentIdField(), data.getParentNodeId());
 			printer.write("}");
@@ -360,7 +360,7 @@ class ViewRequest {
 				link.toNodeId);
 		scope().newItem();
 		printer.format(format, link.toNodeId,
-				linkField.getInverseField().toString(),
+				linkField.getReverseField().toString(),
 				link.fromNodeId);
 	}
 	

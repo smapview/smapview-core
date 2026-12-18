@@ -52,5 +52,18 @@ public class Common {
 		// TODO implement this
 		return 0;
 	}
+	
+	static String toPath(String... pathParts) {
+		StringBuffer buffer = new StringBuffer();
+		String previous = null;
+		for (String part : pathParts) {
+			if (previous != null && ! previous.endsWith("/")) {
+				buffer.append("/");
+			}
+			buffer.append(part);
+			previous = part;
+		}
+		return buffer.toString();
+	}
 		
 }

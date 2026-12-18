@@ -1,12 +1,13 @@
 package com.smapview.view;
 
-import java.util.Arrays;
-import java.util.LinkedList;
 import java.util.List;
 
 import com.smapview.view.ViewUpdate.LinkSpace;
 
-class NodeInfo {
+/**
+ * A node with known location in view tree.
+ */
+class ViewNode {
 
 	enum NodeFlag {
 		
@@ -14,7 +15,11 @@ class NodeInfo {
 		
 		BUILDING(0x02),
 		
-		UPDATED(0x04);
+		IN_BATCH(0x04),
+		
+		CREATED(0x08),
+		
+		UPDATED(0xf0);
 		
 		final int value;
 		
@@ -24,44 +29,39 @@ class NodeInfo {
 		
 	}
 	
-	static final List<NodeInfo> NO_CHILD = Arrays.asList();
-		
-	final NodeInfo parentNode;
+	final ViewNode parentNode;
 
 	long timestamp;
 
 	private byte flags = 0;
 			
-	private List<NodeInfo> childNodes;
-	
 	private LinkEndpoint endpoint;
 	
-	NodeInfo(NodeInfo parentNode) {
+	ViewNode(ViewNode parentNode) {
 		this.parentNode = parentNode;
 		this.endpoint = new LinkEndpoint(getLinkScope());
-		if (parentNode != null) parentNode.addChild(this);
 	}
 	
-	private void addChild(NodeInfo node) {
-		if (childNodes == null) childNodes = new LinkedList<NodeInfo>();
-		childNodes.add(node);
-	}
-
 	void add(NodeFlag... flags) {
 		for (NodeFlag flag : flags)	this.flags |= flag.value; 
+	}
+
+	void remove(NodeFlag flag) {
+		this.flags &= ~flag.value; 
 	}
 
 	boolean has(NodeFlag flag) {
 		return (this.flags & flag.value) != 0; 
 	}
 
+	boolean hasAny(NodeFlag... flags) {
+		for (NodeFlag flag : flags) if (has(flag)) return true;
+		return false;
+	}
+	
 	List<LinkSpace> getLinkScope() {
 		if (parentNode != null) return parentNode.getLinkScope();
 		else throw new UnsupportedOperationException();
-	}
-
-	List<NodeInfo> listChildNodes() {
-		return childNodes != null? childNodes : NO_CHILD;
 	}
 	
 	String getNodeId() {

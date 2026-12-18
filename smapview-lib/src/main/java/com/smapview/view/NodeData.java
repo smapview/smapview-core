@@ -12,7 +12,7 @@ class NodeData {
 	
 	final NodeType nodeType;
 	
-	NodeInfo nodeInfo;	
+	ViewNode viewNode;	
 	
 	NodeType parentType;
 
@@ -78,7 +78,7 @@ class NodeData {
 	}
 	
 	String getNodeId() {
-		return nodeInfo != null? nodeInfo.getNodeId() : null;
+		return viewNode != null? viewNode.getNodeId() : null;
 	}
 	
 	NodeField getIdField() {
@@ -90,16 +90,16 @@ class NodeData {
 	}
 
 	String getParentNodeId() {
-		return nodeInfo != null && nodeInfo.parentNode != null? 
-				nodeInfo.parentNode.getNodeId() : null;
+		return viewNode != null && viewNode.parentNode != null? 
+				viewNode.parentNode.getNodeId() : null;
 	}
 
 	NodeField getParentIdField() {
 		return parentType != null? parentType.getIdField() : null; 
 	}
 
-	NodeField getInversePath() {
-		return parentPath != null? parentPath.getInverseField() : null;
+	NodeField getReversePath() {
+		return parentPath != null? parentPath.getReverseField() : null;
 	}
 	
 	void forEachValue(Predicate<NodeField> ifTest, BiConsumer<NodeField,Object> thenDo) {

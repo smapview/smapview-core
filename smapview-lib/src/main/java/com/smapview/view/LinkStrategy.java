@@ -13,10 +13,10 @@ public class LinkStrategy {
 	
 	JoinStrategy singleJoin;
 	
-	LinkStrategy(NodeField linkField, NodeField inverseField, ViewBuilder builder) {
+	LinkStrategy(NodeField linkField, NodeField reverseField, ViewBuilder builder) {
 		this.linkField = linkField;
-		Common.trace("Creating new link strategy for %s, inverse %s", linkField, inverseField);
-		linkField.markAsLink(this, inverseField, builder);
+		Common.trace("Creating new link strategy for %s, reverse %s", linkField, reverseField);
+		linkField.markAsLink(this, reverseField, builder);
 		this.linkId = builder.register(this);
 	}
 				

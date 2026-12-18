@@ -1,41 +1,120 @@
 package com.smapview.view;
 
 import java.util.Date;
-import java.util.List;
 import java.util.Map.Entry;
 import java.util.Stack;
 import java.util.function.Consumer;
 
-import com.smapview.view.NodeInfo.NodeFlag;
+import com.smapview.view.ViewNode.NodeFlag;
 
 public class GraphBuilder implements AutoCloseable {
 
+	enum BuildStrategy {
+		GROUP_WITH_SUBTREE,
+		DELEGATE_TO_GROUP,
+		BUILD_DIRECTLY
+	}
 	
-	static class NodeContext extends NodeData {
+	class BuildContext extends NodeData {
 
+		final BuildContext parent;
+		
 		final GraphFieldSet fieldSet;
 		
-		final NodeField pathField;
-
-		NodeContext(NodeType nodeType) {
-			super(nodeType);
-			this.fieldSet = nodeType.fieldSet;
-			this.pathField = null;
+		final BuildStrategy strategy;
+		
+		String nodePath;
+		
+		BuildContext(NodeType nodeType) {
+			this(nodeType, nodeType.fieldSet);
 		}
 
-		NodeContext(NodeType nodeType, GraphFieldSet fieldSet, NodeField pathField) {
+		BuildContext(NodeType nodeType, GraphFieldSet fieldSet) {
 			super(nodeType);
+			this.parent = getCurrent();
 			this.fieldSet = fieldSet;
-			this.pathField = pathField;
+			if (buildStack.isEmpty()) strategy = nodeType.groupBuild? 
+					BuildStrategy.GROUP_WITH_SUBTREE : BuildStrategy.BUILD_DIRECTLY;
+			else switch (buildStack.peek().strategy) {
+			case BUILD_DIRECTLY:
+				strategy = nodeType.groupBuild? BuildStrategy.GROUP_WITH_SUBTREE 
+						: BuildStrategy.BUILD_DIRECTLY;
+				break;
+			case DELEGATE_TO_GROUP:
+			case GROUP_WITH_SUBTREE:
+				strategy = BuildStrategy.DELEGATE_TO_GROUP;
+				break;
+			default:
+				throw new Error();
+			}
+			buildStack.push(this);
 		}
 		
+		boolean isRoot() {
+			return parent == null;
+		}
+		
+		boolean hadBuildRequested() {
+			return viewNode != null && viewNode.hasAny(NodeFlag.IN_BATCH, 
+					NodeFlag.CREATED, NodeFlag.UPDATED);
+		}
+		
+		String getBasePath() {
+			return parent == null ? null
+					: Common.toPath(parent.nodePath, parentPath.fieldName);
+		}
+		
+		void mapToGraph() throws GraphBuilderException, ViewRequestException {
+			if (parent == null) {
+				viewNode = update.getOrCreateRoot(this);;
+				nodePath = "/";
+			}
+			else {
+				nodePath = Common.toPath(parent.nodePath, 
+						parentPath.fieldName, getPointer());
+				viewNode = update.getNode(nodePath);
+				if (viewNode == null) {
+					viewNode = new ViewNode(parent.viewNode);
+					viewNode.add(NodeFlag.NEW, NodeFlag.BUILDING);
+					update.mapNode(nodePath, viewNode);
+				} else if (viewNode.parentNode == parent.viewNode) {
+					viewNode.add(NodeFlag.BUILDING);
+				} else {
+					throw new GraphBuilderException("Duplicate node reference");
+				}
+			}
+		}
+		
+		void build() throws GraphBuilderException, ViewRequestException {
+			// for root node the real build was done in mapToGraph()
+			// so here we just handle builds for non-root nodes
+			if (this != buildStack.getFirst()) {
+				if (viewNode == null) mapToGraph();
+				else if (hadBuildRequested()) throw new IllegalStateException();
+				checkMandatoryFields();
+				update.collectJoinValues(this, parent);			
+				addToBatch();
+			}
+		}
+		
+		private void addToBatch() 
+				throws GraphBuilderException, ViewRequestException 
+		{
+			Common.trace("Adding to mutation batch: %s", this);
+			if (batch == null) {
+				batch = new MutationBatch(GraphBuilder.this, MUTATION_BATCH_SIZE);
+			}
+			batch.add(this);
+			if (batch.size() == MUTATION_BATCH_SIZE) flushBatch();
+		}
+						
 	} 
 	
 	static final int MUTATION_BATCH_SIZE = 50;
 	
 	final GraphUpdate update;
 		
-	final Stack<NodeContext> nodeStack = new Stack<>();
+	final Stack<BuildContext> buildStack = new Stack<>();
 		
 	private MutationBatch batch = null;
 	
@@ -46,28 +125,29 @@ public class GraphBuilder implements AutoCloseable {
 	}
 	
 	public GraphBuilder setLinkSpaces(String... spaceNames) {
-		if (!nodeStack.isEmpty()) throw new IllegalStateException();
+		if (!buildStack.isEmpty()) throw new IllegalStateException();
 		else update.setLinkSpaces(spaceNames);
 		return this;
 	}
 	
 	public GraphBuilder path(String pathField) {
-		if (nodeStack.isEmpty()) throw new IllegalStateException();
-		buildPath = getCurrentNode().fieldSet.getPath(pathField);
+		if (buildStack.isEmpty()) throw new IllegalStateException();
+		buildPath = getCurrent().fieldSet.getPath(pathField);
 		if (buildPath == null) throw new IllegalArgumentException(
 				"Cannot resolve path field: " + pathField);
 		return this;
 	}
 
 	public GraphBuilder node(String nodeType) 
-			throws GraphBuilderException 
+			throws GraphBuilderException, ViewRequestException 
 	{
 		NodeType resolvedType = update.context.view.getNodeType(nodeType);
-		if (nodeStack.isEmpty()) {
+		if (buildStack.isEmpty()) {
 			if (!update.context.view.getRootType().isImplementedBy(resolvedType)) {
 				throw new GraphBuilderException("Invalid node type for root node");
 			}
-			nodeStack.push(new NodeContext(resolvedType));
+			// root node build context
+			new BuildContext(resolvedType);
 		}
 		else {
 			if (buildPath != null) {
@@ -76,19 +156,26 @@ public class GraphBuilder implements AutoCloseable {
 				}
 			}
 			else {
-				buildPath = getCurrentNode().fieldSet.getDefaultPathTo(resolvedType);
+				buildPath = getCurrent().fieldSet.getDefaultPathTo(resolvedType);
 			}
-			NodeContext currentNode = getCurrentNode();
+			BuildContext currentNode = getCurrent();
 			if (!currentNode.hasPointer()) {
 				throw new GraphBuilderException("Parent pointer field not set: " + 
 						currentNode.nodeType.fieldSet.pointerField);
 			}
-			NodeContext childNode = new NodeContext(resolvedType, 
-					buildPath.getValue(), buildPath.getKey());
+			currentNode.mapToGraph();
+			if (currentNode.strategy == BuildStrategy.BUILD_DIRECTLY
+					&& currentNode.viewNode.getNodeId() == null) 
+			{
+				currentNode.build();
+				flushBatch();
+			}
+			BuildContext childNode = new BuildContext(resolvedType, buildPath.getValue());
 			childNode.parentPath = buildPath.getKey();
 			childNode.parentType = currentNode.nodeType;
-			currentNode.add(buildPath.getKey(), childNode);
-			nodeStack.push(childNode);
+			if (childNode.strategy == BuildStrategy.DELEGATE_TO_GROUP) {
+				currentNode.add(buildPath.getKey(), childNode);
+			}
 			buildPath = null;
 		}
 		return this;
@@ -97,7 +184,7 @@ public class GraphBuilder implements AutoCloseable {
 	public GraphBuilder set(String field, String value) 
 			throws GraphBuilderException 
 	{
-		NodeData data = getCurrentNode();
+		NodeData data = getCurrent();
 		NodeField sfield = data.nodeType.getField(field);
 		if (sfield == null) throw new GraphBuilderException("Unknown field " +
 				data.nodeType.typeName + "." + field);
@@ -123,7 +210,7 @@ public class GraphBuilder implements AutoCloseable {
 	private GraphBuilder safeSet(String field, Object value) 
 			throws GraphBuilderException 
 	{
-		NodeData data = getCurrentNode();
+		NodeData data = getCurrent();
 		safeSet(data, data.nodeType.getField(field), value);
 		return this;
 	}
@@ -170,31 +257,37 @@ public class GraphBuilder implements AutoCloseable {
 	public GraphBuilder endNode() 
 			throws GraphBuilderException, ViewRequestException 
 	{
-		if (getCurrentNode().getPointer() == null) {
+		if (getCurrent().getPointer() == null) {
 			throw new GraphBuilderException("Missing pointer value " 
-					+ getCurrentNode().getPointerField());
+					+ getCurrent().getPointerField());
 		}
-		switch (nodeStack.size()) {
+		switch (buildStack.size()) {
 		case 0 : 
 			throw new IllegalStateException();
 		case 1:
 			flushBatch();
 			update.buildComplete();
 			break;
-		case 2:
+		default:
 			try {
-				NodeData data = getCurrentNode();
-				data.checkMandatoryFields();
-				mapToGraph(getRootInfo(), "/" + data.parentPath.fieldName, data);
-				update.collectJoinValues(data, nodeStack.getFirst());
-				addToBatch(data);
+				BuildContext context = getCurrent();
+				context.mapToGraph();
+				switch (context.strategy) {
+				case GROUP_WITH_SUBTREE:
+				case BUILD_DIRECTLY:
+					if (! context.hadBuildRequested()) {
+						context.build();
+					}
+					break;
+				default:
+				}
 			}
 			catch (IllegalStateException e) {
 				throw new GraphBuilderException(e.getMessage());
 			}
 			break;
 		}
-		nodeStack.pop();
+		buildStack.pop();
 		return this;
 	}
 			
@@ -205,66 +298,24 @@ public class GraphBuilder implements AutoCloseable {
 		update.builderClosed();
 	}
 	
-	NodeContext getCurrentNode() {
-		return nodeStack.peek();
+	BuildContext getCurrent() {
+		return buildStack.isEmpty()? null : buildStack.peek();
 	}
-	
-	private void addToBatch(NodeData data) 
-			throws GraphBuilderException, ViewRequestException 
-	{
-		Common.trace("Adding to mutation batch: %s", data);
-		if (batch == null) batch = new MutationBatch(this, MUTATION_BATCH_SIZE);
-		batch.add(data);
-		if (batch.size() == MUTATION_BATCH_SIZE) flushBatch();
-	}
-	
+		
 	private void flushBatch() throws ViewRequestException {
 		if (batch != null) {
 			batch.execute();
 			batch = null;
 		}
 	}
-	
-	private void mapToGraph(NodeInfo baseNode, String basePath, NodeData nodeData) 
-			throws GraphBuilderException 
-	{
-		if (nodeData.nodeInfo != baseNode) {
-			String nodePath = basePath + "/" + nodeData.getPointer();
-			nodeData.nodeInfo = update.getNodeInfo(nodePath);
-			if (nodeData.nodeInfo == null) {
-				nodeData.nodeInfo = new NodeInfo(baseNode);
-				nodeData.nodeInfo.add(NodeFlag.NEW, NodeFlag.BUILDING);
-				update.mapNode(nodePath, nodeData.nodeInfo);
-			} else if (nodeData.nodeInfo.parentNode == baseNode) {
-				nodeData.nodeInfo.add(NodeFlag.BUILDING);
-			} else {
-				throw new GraphBuilderException("Duplicate node reference");
-			}
-			for (NodeField nodeField : nodeData.getFields()) {
-				if (nodeField.isPath()) {
-					List<NodeData> list = nodeData.unsafeGet(nodeField);
-					if (list != null) for (NodeData childNodeData : list) {
-						mapToGraph(nodeData.nodeInfo, 
-								nodePath + "/" + nodeField.fieldName, 
-								childNodeData);
-					}
-				}
-			}
-		}
-	}
-	
-	private NodeInfo getRootInfo() throws ViewRequestException {
-		if (nodeStack.isEmpty()) throw new IllegalStateException();
-		else return update.getOrCreateRoot(nodeStack.getFirst());			
-	}
-	
+			
 	public GraphBuilder with(Consumer<GraphBuilder> consumer) {
 		consumer.accept(this);
 		return this;
 	}
 	
 	public void cancel(int nodeLevel) {
-		while (nodeStack.size() > nodeLevel) nodeStack.pop();
+		while (buildStack.size() > nodeLevel) buildStack.pop();
 	}
 				
 }
