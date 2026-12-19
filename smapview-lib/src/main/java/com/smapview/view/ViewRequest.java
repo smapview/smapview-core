@@ -201,24 +201,30 @@ class ViewRequest {
 			append(data.getIdField(), data.getNodeId());
 		}
 		else if (addParentRef && data.getParentNodeId() != null) {
-			printer.write(data.getReversePath().fieldName);
-			printer.write(": { ");
-			append(data.getParentIdField(), data.getParentNodeId());
-			printer.write("}");
+			appendRef(data.getReversePath(), data.getParentIdField(), 
+					data.getParentNodeId());
 			append(data.getPointerField(), data.getPointer());
 		}
 		else if (! skipPointer) {
 			append(data.getPointerField(), data.getPointer());
 		}
 		// write other fields
-		data.forEachValue(f -> ! f.hasAny(FieldTag.POINTER, FieldTag.LINK), 
-				this::append);
+		data.forEachValue(f -> ! f.isPointer(),	this::append);
+		// end context
 		end();
 	}
 
 	private void append(NodeField field, Object value) {
 		if (value == null) {
 			throw new IllegalArgumentException("Unexpected null value for " + field);
+		}
+		else if (field.isLink()) {
+			// case of mandatory single link: must append as reference  
+			if (field.isMandatory() && ! field.isList()) {
+				appendRef(field, 
+						field.getValueNodeType().getIdField(),
+						value);
+			}
 		}
 		else {
 			scope().newItem();
@@ -227,7 +233,22 @@ class ViewRequest {
 			appendValue(field.fieldType, value);
 		}
 	}
-	
+
+	private void appendRef(NodeField refField, NodeField idField, Object value) {
+		if (value == null) {
+			throw new IllegalArgumentException("Unexpected null value for " + idField);
+		}
+		else {
+			scope().newItem();
+			printer.write(refField.fieldName);
+			printer.write(": { ");
+			printer.write(idField.fieldName);
+			printer.write(": ");
+			appendValue(idField.fieldType, value);
+			printer.write("}");
+		}
+	}
+
 	private void appendValue(FieldType fieldType, Object value) {
 		switch (fieldType.kind) {
 		case LIST:
@@ -270,6 +291,9 @@ class ViewRequest {
 			break;
 		case SCALAR:
 			if (value instanceof String) appendString((String)value);
+			else if (value instanceof LinkEndpoint) {
+				appendString(((LinkEndpoint)value).nodeId);
+			}
 			else if (value instanceof Date) appendDateTime((Date)value);
 			else throw new IllegalArgumentException(
 					"Invalid SCALAR input type: " + value.getClass());

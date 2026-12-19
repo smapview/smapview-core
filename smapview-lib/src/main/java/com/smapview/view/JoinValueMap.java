@@ -16,6 +16,9 @@ class JoinValueMap {
 		final List<LinkEndpoint> target = new LinkedList<>();
 		
 	}
+	
+	@SuppressWarnings("serial")
+	static class TargetCountException extends Exception {}
 
 	private final Map<JoinValue,ValueBinder> map = new HashMap<>(100000);
 	
@@ -64,6 +67,20 @@ class JoinValueMap {
 	
 	int size() {
 		return map.size();
+	}
+	
+	LinkEndpoint getTarget(LinkEndpoint source, JoinValue jval) throws TargetCountException {
+		ValueBinder binder = map.get(jval);
+		if (binder == null) throw new TargetCountException();
+		LinkEndpoint result = null;
+		for (LinkEndpoint target : binder.target) {
+			if (scope == JoinScope.GRAPH || source.canJoin(target)) {
+				if (result == null) result = target;
+				else throw new TargetCountException();
+			}
+		}
+		if (result == null) throw new TargetCountException();
+		else return result;
 	}
 
 }

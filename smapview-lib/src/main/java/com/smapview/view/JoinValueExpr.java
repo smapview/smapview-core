@@ -175,7 +175,8 @@ public class JoinValueExpr {
 		private <T> T eval(NodeData context) {
 			List<String> result = new ArrayList<>();
 			if (value.isList()) {
-				for (String value : (String[])context.unsafeGet(value)) {
+				String[] values = context.unsafeGet(value);
+				if (values!=null) for (String value : values) {
 					if (value != null) result.add(value);
 				}
 			}

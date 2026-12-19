@@ -9,6 +9,7 @@ import java.util.Map.Entry;
 import java.util.function.Consumer;
 
 import com.smapview.view.GraphFieldSet.FieldRole;
+import com.smapview.view.JoinValueMap.TargetCountException;
 import com.smapview.view.LinkUpdater.Link;
 import com.smapview.view.LinkUpdater.LinkContext;
 import com.smapview.view.ViewNode.NodeFlag;
@@ -260,7 +261,7 @@ class GraphUpdate implements LinkContext {
 		// TODO Auto-generated method stub
 	}
 
-	void collectJoinValues(NodeData data, NodeData parent) {
+	void collectJoinValues(NodeData data, NodeData parent) throws GraphBuilderException {
 		LinkEndpoint endpoint = data.viewNode.asEndpoint();
 		// bind as source to data-set join values 
 		for (NodeField field : data.getFields()) {
@@ -270,7 +271,22 @@ class GraphUpdate implements LinkContext {
 					JoinStrategy js = context.view.getJoinStrategy(jval.joinId); 
 					JoinValueMap map = js.joinScope == JoinScope.GRAPH? 
 							joinValues : context.joinValues;
-					map.bindSource(endpoint, jval);
+					// case of mandatory single link: must be resolved directly  
+					if (field.isMandatory() && !field.isList()) {
+						try {
+							LinkEndpoint target = map.getTarget(endpoint, jval);
+							if (target.nodeId == null) {
+								throw new GraphBuilderException(String.format(
+										"Link target not created for %s join value %s",
+										field, jval));
+							}
+							else data.unsafeSet(field, target);
+						} catch (TargetCountException e) {
+							throw new GraphBuilderException(e);
+						}
+					}
+					// all other links will be resolved later
+					else map.bindSource(endpoint, jval);
 				}
 			}
 			else if (field.isPath()) {
