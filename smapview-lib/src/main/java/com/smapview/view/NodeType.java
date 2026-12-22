@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.regex.Pattern;
 
 import jakarta.json.JsonObject;
@@ -186,10 +187,37 @@ public class NodeType extends FieldType {
 		return fieldSet;
 	}
 
+	/**
+	 * Sets group-build option on this node type.
+	 * 
+	 * When this option is enabled for a type, every nodes of this type gets created 
+	 * grouped in a single GraphQL mutation, with all its descendants on the view paths.
+	 * Enabling this option requires all descendant view paths to refer to non-abstract 
+	 * node types: it fails on path field pointing to a GraphQL interface.   
+	 * 
+	 * @param groupBuild  Enables (true) or disables (false) the option.
+	 * 
+	 * @throws IllegalStateException If an abstract type is found on descendant paths.
+	 */
 	public void setGroupBuild(boolean groupBuild) {
 		this.groupBuild = groupBuild;
-		// TODO check field set is compatible 
-		// and mark descendant node types accordingly  
+		setGroupBuild(groupBuild, 0); 
+	}
+
+	private void setGroupBuild(boolean groupBuild, int depth) {
+		this.groupBuild = groupBuild;
+		if (isAbstract()) {
+			if (depth == 0) for (NodeType type : getPossibleTypes()) {
+				type.setGroupBuild(groupBuild, depth);
+			}
+			else if (groupBuild) {
+				throw new IllegalStateException("Abstract type on view path: " + typeName);
+			}
+		}
+		for (Entry<NodeField,GraphFieldSet> path : fieldSet.listPaths()) {
+			path.getValue().type.setGroupBuild(groupBuild, depth + 1);
+		}
+		this.groupBuild = groupBuild;
 	}
 
 }
