@@ -190,10 +190,10 @@ public class NodeType extends FieldType {
 	/**
 	 * Sets group-build option on this node type.
 	 * 
-	 * When this option is enabled for a type, every nodes of this type gets created 
-	 * grouped in a single GraphQL mutation, with all its descendants on the view paths.
-	 * Enabling this option requires all descendant view paths to refer to non-abstract 
-	 * node types: it fails on path field pointing to a GraphQL interface.   
+	 * When this option is enabled for a type, every node of this type gets created 
+	 * with its descendant nodes (as per view paths), all grouped in a single GraphQL mutation.
+	 * Enabling this option requires all descendant view paths (recursively) to refer to 
+	 * non-abstract node types: it fails on any path field pointing to a GraphQL interface.   
 	 * 
 	 * @param groupBuild  Enables (true) or disables (false) the option.
 	 * 
